@@ -20,6 +20,15 @@ const captureLabels: Array<{ key: keyof AgentObservabilityCapture; label: string
   { key: "toolContent", label: "Tool output and content" },
   { key: "toolDetails", label: "Additional tool details (Claude Code)" },
 ];
+
+function observabilityValidationMessage(issues: Array<{ code?: string; path: PropertyKey[]; message?: string }>): string {
+  const issue = issues[0];
+  if (!issue) return "Review the configuration.";
+  const last = issue.path.at(-1);
+  if (last === "projectId") return "Enter a Braintrust project ID.";
+  if ((last === "apiKey" || issue.path.includes("apiKey")) && issue.code === "too_small") return "Enter an API key.";
+  return issue.message ?? "Review the configuration.";
+}
 export interface AgentObservabilitySettingsViewProps {
   companyId: string;
   settings: AgentObservabilitySettings | null;
@@ -65,10 +74,14 @@ export function AgentObservabilitySettingsView(props: AgentObservabilitySettings
   const original = applied;
   const headersChanged = provider === "otlp" && (headers.some(row => row.value || row.originalName !== row.name.toLowerCase())
     || JSON.stringify(headers.map(row => row.name.toLowerCase()).sort()) !== JSON.stringify(original?.destination.provider === "otlp" ? [...original.headerNames].sort() : []));
-  const dirty = !original || provider !== original.destination.provider || enabled !== original.enabled || replaceKey || Boolean(apiKey) || headersChanged
-    || JSON.stringify(capture) !== JSON.stringify(original.capture)
-    || (provider === "braintrust" ? projectId !== (original.destination.provider === "braintrust" ? original.destination.projectId : "")
-      : endpoint !== (original.destination.provider === "otlp" ? original.destination.endpointBaseUrl : ""));
+  const baselineProvider = original?.destination.provider ?? "braintrust";
+  const baselineProjectId = original?.destination.provider === "braintrust" ? original.destination.projectId : "";
+  const baselineEndpoint = original?.destination.provider === "otlp" ? original.destination.endpointBaseUrl : "";
+  const baselineEnabled = original?.enabled ?? false;
+  const baselineCapture = original?.capture ?? DEFAULT_AGENT_OBSERVABILITY_CAPTURE;
+  const dirty = provider !== baselineProvider || enabled !== baselineEnabled || replaceKey || Boolean(apiKey) || headersChanged
+    || JSON.stringify(capture) !== JSON.stringify(baselineCapture)
+    || (provider === "braintrust" ? projectId !== baselineProjectId : endpoint !== baselineEndpoint);
   // Explicit mutation success/company changes erase secrets. Background reads
   // may update a clean form, but cannot overwrite an unsaved draft.
   useEffect(() => { reset(); }, [companyId, props.resetKey]);
@@ -83,12 +96,13 @@ export function AgentObservabilitySettingsView(props: AgentObservabilitySettings
       setValidation("Re-enter every header value for the new endpoint, or remove the header."); return;
     }
     const common = { expectedRevision: original?.revision ?? null, enabled: overrideEnabled ?? enabled, capture };
+    const trimmedProjectId = projectId.trim();
     const input = provider === "braintrust"
-      ? { ...common, destination: { provider, projectId }, credentials: providerChanged || replaceKey || apiKey || (!original?.credentialsConfigured && common.enabled) ? { mode: "replace", apiKey } : { mode: "keep" } }
+      ? { ...common, destination: { provider, projectId: trimmedProjectId }, credentials: providerChanged || replaceKey || apiKey || (!original?.credentialsConfigured && common.enabled) ? { mode: "replace" as const, apiKey } : { mode: "keep" as const } }
       : { ...common, destination: { provider, endpointBaseUrl: endpoint }, credentials: providerChanged || headersChanged || requireFreshHeaders
-        ? { mode: "replace", headers: headers.map(row => ({ name: row.name, ...(row.value ? { value: row.value } : {}) })) } : { mode: "keep" } };
+        ? { mode: "replace" as const, headers: headers.map(row => ({ name: row.name, ...(row.value ? { value: row.value } : {}) })) } : { mode: "keep" as const } };
     const parsed = updateAgentObservabilitySchema.safeParse(input);
-    if (!parsed.success) { setValidation(parsed.error.issues[0]?.message ?? "Review the configuration."); return; }
+    if (!parsed.success) { setValidation(observabilityValidationMessage(parsed.error.issues)); return; }
     setValidation(null); onSave(parsed.data);
   }
   const receipt = props.result?.revision === revision ? props.result : settings?.lastTest;
