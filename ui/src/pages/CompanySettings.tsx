@@ -528,24 +528,16 @@ export function CompanySettings() {
  * select, and the line under it reports saving, saved, or the server's error
  * (for example the 422 for an owner who is not an active member).
  */
-function parseAgentTaskHierarchyDepthInput(
-  raw: string,
-): { ok: true; value: number } | { ok: false } {
-  const trimmed = raw.trim();
-  if (!trimmed) return { ok: false };
-  const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed)) return { ok: false };
-  if (parsed < MIN_AGENT_TASK_HIERARCHY_DEPTH || parsed > MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH) {
-    return { ok: false };
-  }
-  return { ok: true, value: parsed };
-}
+const AGENT_TASK_DEPTH_OPTIONS = Array.from(
+  { length: MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH - MIN_AGENT_TASK_HIERARCHY_DEPTH + 1 },
+  (_, index) => MIN_AGENT_TASK_HIERARCHY_DEPTH + index,
+);
 
 /**
- * Agent task nesting limit. Saves on blur (or Enter) via the company patch, on
- * its own, so General "Save changes" never carries it.
+ * Agent task nesting limit. Saves on change via the company patch, on its own, so
+ * General "Save changes" never carries it.
  */
-function AgentTaskHierarchyDepthField({
+export function AgentTaskHierarchyDepthField({
   savedDepth,
   save,
 }: {
@@ -554,72 +546,43 @@ function AgentTaskHierarchyDepthField({
 }) {
   const controlId = useId();
   const errorId = `${controlId}-error`;
+  const depthHint = `How many levels agents may use when placing tasks (${MIN_AGENT_TASK_HIERARCHY_DEPTH}–${MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}). Lowering the limit does not move existing tasks.`;
   const mutation = useMutation({
     mutationFn: save,
     scope: { id: "company-settings:agent-task-hierarchy-depth" },
   });
-  const [draft, setDraft] = useState(String(savedDepth));
-  const [clientError, setClientError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (mutation.isPending) return;
-    setDraft(String(savedDepth));
-    setClientError(null);
-  }, [savedDepth, mutation.isPending]);
-
-  const serverError = mutation.error
+  const value = mutation.isPending ? String(mutation.variables) : String(savedDepth);
+  const errorMessage = mutation.error
     ? describeError(mutation.error).body ?? "Couldn't save the task nesting depth."
     : null;
-  const errorMessage = clientError ?? serverError;
-
-  function commit() {
-    const parsed = parseAgentTaskHierarchyDepthInput(draft);
-    if (!parsed.ok) {
-      setClientError(
-        `Enter a whole number from ${MIN_AGENT_TASK_HIERARCHY_DEPTH} to ${MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}.`,
-      );
-      setDraft(String(savedDepth));
-      return;
-    }
-    setClientError(null);
-    if (parsed.value === savedDepth) return;
-    mutation.mutate(parsed.value);
-  }
 
   return (
     <div className="space-y-1">
-      <Field
-        label="Agent task nesting depth"
-        hint={`How many levels agents may use when placing tasks (${MIN_AGENT_TASK_HIERARCHY_DEPTH}–${MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}). Lowering the limit does not move existing tasks.`}
+      <div className="flex items-center gap-1.5">
+        <label htmlFor={controlId} className="text-xs text-muted-foreground">
+          Agent task nesting depth
+        </label>
+        <HintIcon text={depthHint} />
+      </div>
+      <NativeSelect
+        id={controlId}
+        data-testid="company-settings-agent-task-hierarchy-depth"
+        className="max-w-28"
+        value={value}
+        // Not disabled while saving: disabling would drop keyboard focus.
+        aria-busy={mutation.isPending || undefined}
+        aria-invalid={errorMessage ? true : undefined}
+        aria-describedby={errorMessage ? errorId : undefined}
+        onChange={(event) => {
+          mutation.mutate(Number(event.target.value));
+        }}
       >
-        <input
-          id={controlId}
-          aria-label="Agent task nesting depth"
-          data-testid="company-settings-agent-task-hierarchy-depth"
-          className="w-full max-w-28 rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
-          type="number"
-          inputMode="numeric"
-          min={MIN_AGENT_TASK_HIERARCHY_DEPTH}
-          max={MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}
-          step={1}
-          value={draft}
-          disabled={mutation.isPending}
-          aria-busy={mutation.isPending || undefined}
-          aria-invalid={errorMessage ? true : undefined}
-          aria-describedby={errorMessage ? errorId : undefined}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            if (clientError) setClientError(null);
-          }}
-          onBlur={() => commit()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }}
-        />
-      </Field>
+        {AGENT_TASK_DEPTH_OPTIONS.map((depth) => (
+          <option key={depth} value={depth}>
+            {depth}
+          </option>
+        ))}
+      </NativeSelect>
       {errorMessage ? (
         <p id={errorId} role="alert" className="text-xs text-destructive">
           {errorMessage}
