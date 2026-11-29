@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "agent_task_hierarchy_depth" integer DEFAULT 2 NOT NULL;

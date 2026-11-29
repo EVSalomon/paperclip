@@ -1,6 +1,11 @@
 import { agentAppearanceSchema } from "../agent-appearance.js";
 import { z } from "zod";
-import { PERMISSION_KEYS } from "../constants.js";
+import {
+  MAX_AGENT_TASK_HIERARCHY_DEPTH,
+  MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
+  MIN_AGENT_TASK_HIERARCHY_DEPTH,
+  PERMISSION_KEYS,
+} from "../constants.js";
 import {
   issueCommentAuthorTypeSchema,
   issueCommentMetadataSchema,
@@ -52,6 +57,12 @@ export const portabilityCompanyManifestEntrySchema = z.object({
   feedbackDataSharingConsentAt: z.string().datetime().nullable().default(null),
   feedbackDataSharingConsentByUserId: z.string().nullable().default(null),
   feedbackDataSharingTermsVersion: z.string().nullable().default(null),
+  agentTaskHierarchyDepth: z
+    .number()
+    .int()
+    .min(MIN_AGENT_TASK_HIERARCHY_DEPTH)
+    .max(MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH)
+    .default(MAX_AGENT_TASK_HIERARCHY_DEPTH),
 });
 
 export const portabilitySidebarOrderSchema = z.object({

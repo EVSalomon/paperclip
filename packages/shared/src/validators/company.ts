@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   COMPANY_STATUSES,
   ISSUE_THREAD_INTERACTION_RESOLVER_POLICIES,
+  MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
+  MIN_AGENT_TASK_HIERARCHY_DEPTH,
 } from "../constants.js";
 import { objectWithoutDefaults } from "./partial.js";
 
@@ -49,6 +51,12 @@ export const updateCompanySchema = objectWithoutDefaults(
       feedbackDataSharingConsentByUserId: z.string().min(1).nullable().optional(),
       feedbackDataSharingTermsVersion: feedbackDataSharingTermsVersionSchema,
       logoAssetId: logoAssetIdSchema,
+      agentTaskHierarchyDepth: z
+        .number()
+        .int()
+        .min(MIN_AGENT_TASK_HIERARCHY_DEPTH)
+        .max(MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH)
+        .optional(),
     }),
 );
 

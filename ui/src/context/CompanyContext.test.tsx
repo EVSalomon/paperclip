@@ -63,6 +63,7 @@ function makeCompany(id: string): Company {
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,
     feedbackDataSharingTermsVersion: null,
+    agentTaskHierarchyDepth: 2,
     logoAssetId: null,
     logoUrl: null,
     createdAt: new Date(),

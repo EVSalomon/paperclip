@@ -48,6 +48,8 @@ export interface Company {
   feedbackDataSharingConsentAt: Date | null;
   feedbackDataSharingConsentByUserId: string | null;
   feedbackDataSharingTermsVersion: string | null;
+  /** Agent task placement depth limit (`flatten` policy); board nesting is unrestricted. */
+  agentTaskHierarchyDepth: number;
   logoAssetId: string | null;
   logoUrl: string | null;
   createdAt: Date;

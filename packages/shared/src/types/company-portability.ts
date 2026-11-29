@@ -42,6 +42,7 @@ export interface CompanyPortabilityCompanyManifestEntry {
   feedbackDataSharingConsentAt: string | null;
   feedbackDataSharingConsentByUserId: string | null;
   feedbackDataSharingTermsVersion: string | null;
+  agentTaskHierarchyDepth: number;
 }
 
 export interface CompanyPortabilitySidebarOrder {

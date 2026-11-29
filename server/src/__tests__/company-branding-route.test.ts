@@ -339,12 +339,57 @@ describe("PATCH /api/companies/:companyId", () => {
         requireBoardApprovalForNewAgents: true,
         feedbackDataSharingEnabled: true,
         issuePrefix: "BAD",
+        agentTaskHierarchyDepth: 6,
       });
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Validation error");
     expect(mockCompanyService.update).not.toHaveBeenCalled();
     expect(mockLogActivity).not.toHaveBeenCalled();
+  });
+
+  it("lets board callers update agentTaskHierarchyDepth within 2–16", async () => {
+    const company = createCompany();
+    mockCompanyService.getById.mockResolvedValue(company);
+    mockCompanyService.update.mockResolvedValue({
+      ...company,
+      agentTaskHierarchyDepth: 6,
+    });
+    const app = await createApp({
+      type: "board",
+      userId: "user-1",
+      source: "local_implicit",
+    });
+
+    const res = await request(app)
+      .patch("/api/companies/company-1")
+      .send({ agentTaskHierarchyDepth: 6 });
+
+    expect(res.status).toBe(200);
+    expect(mockCompanyService.update).toHaveBeenCalledWith(
+      "company-1",
+      { agentTaskHierarchyDepth: 6 },
+      expect.objectContaining({ actorType: "user", actorId: "user-1" }),
+    );
+  });
+
+  it("rejects agentTaskHierarchyDepth outside 2–16 for board callers", async () => {
+    const company = createCompany();
+    mockCompanyService.getById.mockResolvedValue(company);
+    const app = await createApp({
+      type: "board",
+      userId: "user-1",
+      source: "local_implicit",
+    });
+
+    for (const depth of [1, 17]) {
+      const res = await request(app)
+        .patch("/api/companies/company-1")
+        .send({ agentTaskHierarchyDepth: depth });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("Validation error");
+    }
+    expect(mockCompanyService.update).not.toHaveBeenCalled();
   });
 
   it("keeps full company settings updates board-only", async () => {

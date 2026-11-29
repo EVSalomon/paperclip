@@ -352,6 +352,8 @@ import {
   type IssuePostCommitAction,
 } from "../services/issues.js";
 import {
+  loadCompanyAgentTaskHierarchyDepth,
+  loadIssueSubtreeHeight,
   loadParentChainWith,
   placeTaskParent,
   planParentChange,
@@ -4066,7 +4068,8 @@ export function issueRoutes(
     }
     const chain = await loadRouteParentChain(companyId, requestedParentId);
     if (chain.length === 0) return { effectiveParentId: requestedParentId, adjustment: null };
-    return placeTaskParent(chain, policy);
+    const maxDepth = await loadCompanyAgentTaskHierarchyDepth(db, companyId);
+    return placeTaskParent(chain, policy, maxDepth, 1);
   }
 
   /**
@@ -14975,19 +14978,25 @@ export function issueRoutes(
         updateFields.parentId !== existing.parentId
       ) {
         const requestedParentId = updateFields.parentId;
-        const [existingChild] = await db
-          .select({ id: issueRows.id })
-          .from(issueRows)
-          .where(and(eq(issueRows.companyId, existing.companyId), eq(issueRows.parentId, existing.id)))
-          .limit(1);
-        const currentParent = existingChild && existing.parentId ? await svc.getById(existing.parentId) : null;
+        const maxDepth = await loadCompanyAgentTaskHierarchyDepth(db, existing.companyId);
+        const [subtreeHeight, chain] = await Promise.all([
+          loadIssueSubtreeHeight(db, existing.companyId, existing.id),
+          loadRouteParentChain(existing.companyId, requestedParentId),
+        ]);
+        const [currentParent] = existing.parentId
+          ? await db
+              .select({ id: issueRows.id, identifier: issueRows.identifier })
+              .from(issueRows)
+              .where(and(eq(issueRows.companyId, existing.companyId), eq(issueRows.id, existing.parentId)))
+          : [];
         const parentPlan = planParentChange(
           existing,
-          await loadRouteParentChain(existing.companyId, requestedParentId),
+          chain,
           requestedParentId,
-          Boolean(existingChild),
+          subtreeHeight,
           currentParent ? { id: currentParent.id, identifier: currentParent.identifier ?? null } : null,
           parentDepthPolicy,
+          maxDepth,
         );
         parentAdjusted = parentPlan.adjustment;
         // `undefined` means the move is skipped; `null` is a valid top-level placement.

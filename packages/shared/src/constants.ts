@@ -231,13 +231,15 @@ export type IssueWorkMode = (typeof ISSUE_WORK_MODES)[number];
 export const ISSUE_HARNESS_KINDS = ["skill_test"] as const;
 export type IssueHarnessKind = (typeof ISSUE_HARNESS_KINDS)[number];
 export const MAX_ISSUE_REQUEST_DEPTH = 1024;
+/** Default and minimum configurable agent task hierarchy depth (per company). */
+export const MIN_AGENT_TASK_HIERARCHY_DEPTH = 2;
+/** Upper bound for the per-company agent task hierarchy depth setting. */
+export const MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH = 16;
 /**
- * Deepest task tree an agent (or automation acting for one) may create: a root
- * task plus one level of children. A deeper request is not rejected; the new
- * task is parented at this depth instead, as a sibling of the requester. Board
- * users are not limited, and existing deeper trees stay valid.
+ * Default agent task hierarchy depth when a company has no explicit setting.
+ * Same as {@link MIN_AGENT_TASK_HIERARCHY_DEPTH}.
  */
-export const MAX_AGENT_TASK_HIERARCHY_DEPTH = 2;
+export const MAX_AGENT_TASK_HIERARCHY_DEPTH = MIN_AGENT_TASK_HIERARCHY_DEPTH;
 
 export const SUMMARY_SLOT_SCOPE_KINDS = [
   "project",

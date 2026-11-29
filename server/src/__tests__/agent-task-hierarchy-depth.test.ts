@@ -7,7 +7,11 @@ import {
   startEmbeddedPostgresTestDatabase,
 } from "./helpers/embedded-postgres.js";
 import { issueService } from "../services/issues.ts";
-import { planIssueParentChange, resolveNewTaskParent } from "../services/issue-hierarchy.ts";
+import {
+  loadCompanyAgentTaskHierarchyDepth,
+  planIssueParentChange,
+  resolveNewTaskParent,
+} from "../services/issue-hierarchy.ts";
 import { resolveIssueCreationSource } from "../services/issue-creation-source.ts";
 
 const embeddedPostgresSupport = await getEmbeddedPostgresTestSupport();
@@ -72,6 +76,21 @@ describeEmbeddedPostgres("agent task hierarchy depth", () => {
     const rootId = await seedIssue(companyId, { identifier: rootIdentifier });
     const childId = await seedIssue(companyId, { parentId: rootId, identifier: childIdentifier });
     return { rootId, childId, rootIdentifier, childIdentifier };
+  }
+
+  async function setCompanyDepth(companyId: string, depth: number) {
+    await db.update(companies).set({ agentTaskHierarchyDepth: depth }).where(eq(companies.id, companyId));
+  }
+
+  async function seedLinearTree(companyId: string, levels: number) {
+    const ids: string[] = [];
+    let parentId: string | undefined;
+    for (let level = 0; level < levels; level += 1) {
+      const id = await seedIssue(companyId, parentId ? { parentId } : {});
+      ids.push(id);
+      parentId = id;
+    }
+    return ids;
   }
 
   it("places an agent's child-of-a-child beside the requester and keeps it as the origin", async () => {
@@ -433,11 +452,12 @@ describeEmbeddedPostgres("agent task hierarchy depth", () => {
       expect(updated?.parentAdjusted).toMatchObject({ reason: "max_agent_depth", applied: true });
     });
 
-    it("skips only the parent change when the moved task has children", async () => {
+    it("skips only the parent change when the moved subtree exceeds the company depth", async () => {
       const { companyId } = await seedCompany();
       const { rootId } = await seedTree(companyId);
       const movingId = await seedIssue(companyId);
-      await seedIssue(companyId, { parentId: movingId });
+      const childId = await seedIssue(companyId, { parentId: movingId });
+      await seedIssue(companyId, { parentId: childId });
 
       const updated = await issueService(db).update(movingId, { parentId: rootId, title: "Renamed" });
 
@@ -468,6 +488,77 @@ describeEmbeddedPostgres("agent task hierarchy depth", () => {
       const updated = await issueService(db).update(movingId, { parentId: childId, parentDepthPolicy: "allow_nested" });
       expect(updated?.parentId).toBe(childId);
       expect(updated?.parentAdjusted).toBeUndefined();
+    });
+  });
+
+  describe("company-configured depth", () => {
+    it("defaults agent placement depth to 2 for existing companies", async () => {
+      const { companyId } = await seedCompany();
+      expect(await loadCompanyAgentTaskHierarchyDepth(db, companyId)).toBe(2);
+    });
+
+    it("lets agents nest under a grandchild when the company depth is 6", async () => {
+      const { companyId } = await seedCompany();
+      await setCompanyDepth(companyId, 6);
+      const [, , grandchildId] = await seedLinearTree(companyId, 3);
+
+      const created = await issueService(db).create(companyId, { title: "Depth-six follow-up", parentId: grandchildId });
+
+      expect(created.parentId).toBe(grandchildId);
+      expect(created.parentAdjusted).toBeUndefined();
+    });
+
+    it("clamps a move to the deepest ancestor that fits the moved subtree", async () => {
+      const { companyId } = await seedCompany();
+      await setCompanyDepth(companyId, 4);
+      const [, l1, , l3] = await seedLinearTree(companyId, 4);
+      const movingId = await seedIssue(companyId);
+      await seedIssue(companyId, { parentId: movingId });
+
+      const updated = await issueService(db).update(movingId, { parentId: l3, expectedParentId: l1 });
+
+      expect(updated?.parentId).toBe(l1);
+      expect(updated?.parentAdjusted).toMatchObject({
+        reason: "max_agent_depth",
+        applied: true,
+        requestedParent: { id: l3 },
+        effectiveParent: { id: l1 },
+      });
+    });
+
+    it("does not reshuffle existing parents when the company depth is lowered", async () => {
+      const { companyId } = await seedCompany();
+      await setCompanyDepth(companyId, 6);
+      const [rootId, childId, grandchildId] = await seedLinearTree(companyId, 3);
+
+      await setCompanyDepth(companyId, 2);
+
+      const rows = await db
+        .select({ id: issues.id, parentId: issues.parentId })
+        .from(issues)
+        .where(and(eq(issues.companyId, companyId), eq(issues.id, grandchildId)));
+      expect(rows[0]?.parentId).toBe(childId);
+
+      const childRow = await db
+        .select({ parentId: issues.parentId })
+        .from(issues)
+        .where(and(eq(issues.companyId, companyId), eq(issues.id, childId)));
+      expect(childRow[0]?.parentId).toBe(rootId);
+    });
+
+    it("keeps board placement deep regardless of company depth", async () => {
+      const { companyId } = await seedCompany();
+      await setCompanyDepth(companyId, 2);
+      const [, , grandchildId] = await seedLinearTree(companyId, 3);
+
+      const created = await issueService(db).create(companyId, {
+        title: "Board grandchild at depth two",
+        parentId: grandchildId,
+        parentDepthPolicy: "allow_nested",
+      });
+
+      expect(created.parentId).toBe(grandchildId);
+      expect(created.parentAdjusted).toBeUndefined();
     });
   });
 

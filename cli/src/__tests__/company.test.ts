@@ -83,6 +83,7 @@ function sourceCompanyManifest(): NonNullable<CompanyPortabilityPreviewResult["m
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,
     feedbackDataSharingTermsVersion: null,
+    agentTaskHierarchyDepth: 2,
   };
 }
 
@@ -583,6 +584,7 @@ describe("import selection catalog", () => {
           feedbackDataSharingConsentAt: null,
           feedbackDataSharingConsentByUserId: null,
           feedbackDataSharingTermsVersion: null,
+          agentTaskHierarchyDepth: 2,
         },
         sidebar: {
           agents: ["ceo"],

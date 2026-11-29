@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type InteractionResolverGovernance,
   type IssueThreadInteractionKind,
+  MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
+  MIN_AGENT_TASK_HIERARCHY_DEPTH,
 } from "@paperclipai/shared";
 import { useCompany } from "../context/CompanyContext";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
@@ -400,6 +402,26 @@ export function CompanySettings() {
         </div>
       </div>
 
+      {/* Tasks */}
+      <div className="max-w-2xl space-y-4" data-testid="company-settings-tasks-section">
+        <div className="space-y-1">
+          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            Tasks
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Applies when agents place tasks in the hierarchy. Board nesting is unchanged.
+          </p>
+        </div>
+        <AgentTaskHierarchyDepthField
+          savedDepth={selectedCompany.agentTaskHierarchyDepth ?? MIN_AGENT_TASK_HIERARCHY_DEPTH}
+          save={async (agentTaskHierarchyDepth) => {
+            const company = await companiesApi.update(selectedCompanyId!, { agentTaskHierarchyDepth });
+            await queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
+            return company;
+          }}
+        />
+      </div>
+
       {/* Decisions */}
       <div className="max-w-2xl space-y-4" data-testid="company-settings-decisions-section">
         <div className="space-y-1">
@@ -506,6 +528,111 @@ export function CompanySettings() {
  * select, and the line under it reports saving, saved, or the server's error
  * (for example the 422 for an owner who is not an active member).
  */
+function parseAgentTaskHierarchyDepthInput(
+  raw: string,
+): { ok: true; value: number } | { ok: false } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false };
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed)) return { ok: false };
+  if (parsed < MIN_AGENT_TASK_HIERARCHY_DEPTH || parsed > MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH) {
+    return { ok: false };
+  }
+  return { ok: true, value: parsed };
+}
+
+/**
+ * Agent task nesting limit. Saves on blur (or Enter) via the company patch, on
+ * its own, so General "Save changes" never carries it.
+ */
+function AgentTaskHierarchyDepthField({
+  savedDepth,
+  save,
+}: {
+  savedDepth: number;
+  save: (depth: number) => Promise<unknown>;
+}) {
+  const controlId = useId();
+  const errorId = `${controlId}-error`;
+  const mutation = useMutation({
+    mutationFn: save,
+    scope: { id: "company-settings:agent-task-hierarchy-depth" },
+  });
+  const [draft, setDraft] = useState(String(savedDepth));
+  const [clientError, setClientError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mutation.isPending) return;
+    setDraft(String(savedDepth));
+    setClientError(null);
+  }, [savedDepth, mutation.isPending]);
+
+  const serverError = mutation.error
+    ? describeError(mutation.error).body ?? "Couldn't save the task nesting depth."
+    : null;
+  const errorMessage = clientError ?? serverError;
+
+  function commit() {
+    const parsed = parseAgentTaskHierarchyDepthInput(draft);
+    if (!parsed.ok) {
+      setClientError(
+        `Enter a whole number from ${MIN_AGENT_TASK_HIERARCHY_DEPTH} to ${MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}.`,
+      );
+      setDraft(String(savedDepth));
+      return;
+    }
+    setClientError(null);
+    if (parsed.value === savedDepth) return;
+    mutation.mutate(parsed.value);
+  }
+
+  return (
+    <div className="space-y-1">
+      <Field
+        label="Agent task nesting depth"
+        hint={`How many levels agents may use when placing tasks (${MIN_AGENT_TASK_HIERARCHY_DEPTH}–${MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}). Lowering the limit does not move existing tasks.`}
+      >
+        <input
+          id={controlId}
+          aria-label="Agent task nesting depth"
+          data-testid="company-settings-agent-task-hierarchy-depth"
+          className="w-full max-w-28 rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
+          type="number"
+          inputMode="numeric"
+          min={MIN_AGENT_TASK_HIERARCHY_DEPTH}
+          max={MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH}
+          step={1}
+          value={draft}
+          disabled={mutation.isPending}
+          aria-busy={mutation.isPending || undefined}
+          aria-invalid={errorMessage ? true : undefined}
+          aria-describedby={errorMessage ? errorId : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            if (clientError) setClientError(null);
+          }}
+          onBlur={() => commit()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </Field>
+      {errorMessage ? (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          {errorMessage}
+        </p>
+      ) : (
+        <p role="status" className="min-h-4 text-xs text-muted-foreground">
+          {mutation.isPending ? "Saving…" : mutation.isSuccess ? "Saved" : null}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function DecisionOwnerField({
   label,
   hint,

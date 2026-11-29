@@ -55,6 +55,9 @@ import type {
 } from "@paperclipai/shared";
 import {
   AGENT_DEFAULT_MAX_CONCURRENT_RUNS,
+  MAX_AGENT_TASK_HIERARCHY_DEPTH,
+  MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
+  MIN_AGENT_TASK_HIERARCHY_DEPTH,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
   PROJECT_ICON_NAMES,
@@ -3026,6 +3029,15 @@ function readCompanyApprovalDefault(_frontmatter: Record<string, unknown>) {
   return false;
 }
 
+function readPortableAgentTaskHierarchyDepth(companyExtension: Record<string, unknown>) {
+  const depth = asInteger(companyExtension.agentTaskHierarchyDepth);
+  if (depth === null) return MAX_AGENT_TASK_HIERARCHY_DEPTH;
+  if (depth < MIN_AGENT_TASK_HIERARCHY_DEPTH || depth > MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH) {
+    return MAX_AGENT_TASK_HIERARCHY_DEPTH;
+  }
+  return depth;
+}
+
 function readIncludeEntries(frontmatter: Record<string, unknown>): CompanyPackageIncludeEntry[] {
   const includes = frontmatter.includes;
   if (!Array.isArray(includes)) return [];
@@ -3222,6 +3234,7 @@ function buildManifestFromPackageFiles(
         asString(paperclipCompany.feedbackDataSharingConsentByUserId),
       feedbackDataSharingTermsVersion:
         asString(paperclipCompany.feedbackDataSharingTermsVersion),
+      agentTaskHierarchyDepth: readPortableAgentTaskHierarchyDepth(paperclipCompany),
     },
     sidebar: paperclipSidebar,
     labels: paperclipLabels,
@@ -4767,6 +4780,7 @@ export function companyPortabilityService(db: Db, storage?: StorageService) {
           feedbackDataSharingConsentAt: company.feedbackDataSharingConsentAt?.toISOString() ?? null,
           feedbackDataSharingConsentByUserId: company.feedbackDataSharingConsentByUserId ?? null,
           feedbackDataSharingTermsVersion: company.feedbackDataSharingTermsVersion ?? null,
+          agentTaskHierarchyDepth: company.agentTaskHierarchyDepth,
         }),
         sidebar: stripEmptyValues(sidebarOrder),
         labels: exportedLabels.length > 0 ? exportedLabels : undefined,
@@ -5460,6 +5474,9 @@ export function companyPortabilityService(db: Db, storage?: StorageService) {
         feedbackDataSharingTermsVersion: include.company
           ? (sourceManifest.company?.feedbackDataSharingTermsVersion ?? null)
           : null,
+        agentTaskHierarchyDepth: include.company
+          ? (sourceManifest.company?.agentTaskHierarchyDepth ?? MAX_AGENT_TASK_HIERARCHY_DEPTH)
+          : MAX_AGENT_TASK_HIERARCHY_DEPTH,
       });
       if (mode === "agent_safe" && options?.sourceCompanyId) {
         await access.copyActiveUserMemberships(options.sourceCompanyId, created.id);
@@ -5489,6 +5506,7 @@ export function companyPortabilityService(db: Db, storage?: StorageService) {
             : null,
           feedbackDataSharingConsentByUserId: sourceManifest.company.feedbackDataSharingConsentByUserId,
           feedbackDataSharingTermsVersion: sourceManifest.company.feedbackDataSharingTermsVersion,
+          agentTaskHierarchyDepth: sourceManifest.company.agentTaskHierarchyDepth,
         });
         targetCompany = updated ?? targetCompany;
         companyAction = "updated";

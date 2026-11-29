@@ -19,6 +19,7 @@ function makeCompany(overrides: Partial<Company>): Company {
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,
     feedbackDataSharingTermsVersion: null,
+    agentTaskHierarchyDepth: 2,
     logoAssetId: null,
     logoUrl: null,
     defaultResponsibleUserId: null,

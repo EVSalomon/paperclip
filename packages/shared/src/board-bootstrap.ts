@@ -24,6 +24,7 @@ const companySnapshotSchema: z.ZodType<Company> = z.object({
   feedbackDataSharingConsentAt: z.coerce.date().nullable(),
   feedbackDataSharingConsentByUserId: z.string().nullable(),
   feedbackDataSharingTermsVersion: z.string().nullable(),
+  agentTaskHierarchyDepth: z.number().int().default(2),
   logoAssetId: z.string().nullable(),
   logoUrl: z.string().nullable(),
   createdAt: z.coerce.date(),

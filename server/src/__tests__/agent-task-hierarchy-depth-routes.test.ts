@@ -172,6 +172,31 @@ describePostgres("agent task hierarchy depth through the issue routes", () => {
     });
   });
 
+  it("lets agents nest grandchildren when the company depth is 6", async () => {
+    await db.update(companies).set({ agentTaskHierarchyDepth: 6 }).where(eq(companies.id, companyId));
+    const grandchildId = randomUUID();
+    const runOnGrandchild = randomUUID();
+    await db.insert(issues).values({
+      id: grandchildId, companyId, parentId: childId, title: "Grandchild", identifier: "DEP-GRAND", issueNumber: 99,
+      status: "in_progress", assigneeAgentId: agentId,
+    });
+    await db.insert(heartbeatRuns).values({
+      id: runOnGrandchild, companyId, agentId, scopeKind: "issue", issueId: grandchildId,
+      nativeIssueId: grandchildId, status: "running", contextSnapshot: { issueId: grandchildId },
+    });
+
+    try {
+      const created = await request(app(agentActor(runOnGrandchild)))
+        .post(`/api/companies/${companyId}/issues`)
+        .send({ title: "Great grandchild", parentId: grandchildId });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.body.parentId).toBe(grandchildId);
+      expect(created.body).not.toHaveProperty("parentAdjusted");
+    } finally {
+      await db.update(companies).set({ agentTaskHierarchyDepth: 2 }).where(eq(companies.id, companyId));
+    }
+  });
+
   it("lets a chat create a top-level task and a child under it", async () => {
     const top = await request(app(agentActor(runOnConversation)))
       .post(`/api/companies/${companyId}/issues`)

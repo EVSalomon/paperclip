@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
+  MIN_AGENT_TASK_HIERARCHY_DEPTH,
+} from "../constants.js";
+import {
   createCompanySchema,
   updateCompanyBrandingSchema,
   updateCompanySchema,
@@ -53,6 +57,24 @@ describe("company schemas without the retired settings", () => {
   it("requires at least one branding field", () => {
     expect(updateCompanyBrandingSchema.safeParse({}).success).toBe(false);
   });
+
+  it("accepts agentTaskHierarchyDepth within 2–16", () => {
+    expect(updateCompanySchema.parse({ agentTaskHierarchyDepth: 6 }).agentTaskHierarchyDepth).toBe(6);
+    expect(
+      updateCompanySchema.parse({ agentTaskHierarchyDepth: MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH })
+        .agentTaskHierarchyDepth,
+    ).toBe(MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH);
+  });
+
+  it("rejects agentTaskHierarchyDepth outside 2–16", () => {
+    expect(updateCompanySchema.safeParse({ agentTaskHierarchyDepth: 1 }).success).toBe(false);
+    expect(
+      updateCompanySchema.safeParse({ agentTaskHierarchyDepth: MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH + 1 }).success,
+    ).toBe(false);
+    expect(
+      updateCompanySchema.safeParse({ agentTaskHierarchyDepth: MIN_AGENT_TASK_HIERARCHY_DEPTH - 1 }).success,
+    ).toBe(false);
+  });
 });
 
 describe("portability company manifest tolerance", () => {
@@ -70,5 +92,17 @@ describe("portability company manifest tolerance", () => {
     expect(parsed).not.toHaveProperty("brandColor");
     expect(parsed).not.toHaveProperty("attachmentMaxBytes");
     expect(parsed.name).toBe("Acme");
+  });
+
+  it("defaults agentTaskHierarchyDepth to 2 when omitted from legacy manifests", () => {
+    const parsed = portabilityCompanyManifestEntrySchema.parse({
+      path: "company.md",
+      name: "Acme",
+      description: null,
+      logoPath: null,
+      requireBoardApprovalForNewAgents: false,
+    });
+
+    expect(parsed.agentTaskHierarchyDepth).toBe(2);
   });
 });

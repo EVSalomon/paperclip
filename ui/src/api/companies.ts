@@ -111,6 +111,7 @@ export const companiesApi = {
         | "requireBoardApprovalForNewAgents"
         | "interactionResolverGovernance"
         | "feedbackDataSharingEnabled"
+        | "agentTaskHierarchyDepth"
         | "logoAssetId"
       >
     >,

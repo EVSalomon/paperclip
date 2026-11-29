@@ -135,6 +135,7 @@ export function companyService(db: Db, _budgetHooks: BudgetServiceHooks = {}) {
     feedbackDataSharingConsentAt: companies.feedbackDataSharingConsentAt,
     feedbackDataSharingConsentByUserId: companies.feedbackDataSharingConsentByUserId,
     feedbackDataSharingTermsVersion: companies.feedbackDataSharingTermsVersion,
+    agentTaskHierarchyDepth: companies.agentTaskHierarchyDepth,
     logoAssetId: companyLogos.assetId,
     createdAt: companies.createdAt,
     updatedAt: companies.updatedAt,
