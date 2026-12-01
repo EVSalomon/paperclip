@@ -9,6 +9,8 @@ export const userWorkspacePreferences = pgTable("user_workspace_preferences", {
   classicWorkspaceEnabled: boolean("classic_workspace_enabled").notNull().default(false),
   /** IANA zone reported by the person's browser, used to read their times and dates. */
   timeZone: text("time_zone"),
+  /** First side-panel tab when opening a task in the Coordinator workspace. */
+  defaultTaskSidePanelTab: text("default_task_side_panel_tab").notNull().default("properties"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => ({

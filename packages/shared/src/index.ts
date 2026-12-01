@@ -3136,7 +3136,17 @@ export * from "./prompt-injection-prevention.js";
 
 export * from "./workspace-provider.js";
 export * from "./workflows.js";
-export { isValidIanaTimeZone, updateWorkspacePreferenceSchema, WORKSPACE_PREFERENCE_TIME_ZONE_MAX_LENGTH, type UpdateWorkspacePreference, type WorkspacePreference } from "./workspace-preferences.js";
+export {
+  DEFAULT_TASK_SIDE_PANEL_TAB,
+  DEFAULT_TASK_SIDE_PANEL_TAB_VALUES,
+  defaultTaskSidePanelTabSchema,
+  isValidIanaTimeZone,
+  updateWorkspacePreferenceSchema,
+  WORKSPACE_PREFERENCE_TIME_ZONE_MAX_LENGTH,
+  type DefaultTaskSidePanelTab,
+  type UpdateWorkspacePreference,
+  type WorkspacePreference,
+} from "./workspace-preferences.js";
 export * from "./agent-configuration.js";
 export {
   remoteWorkspaceSourceSchema,
