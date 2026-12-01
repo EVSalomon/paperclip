@@ -32,6 +32,7 @@ export function workspacePreferenceRoutes(db: Db) {
     if (!await db.query.companies.findFirst({ where: eq(companies.id, companyId) })) throw notFound("Company not found");
     res.json(await svc.set(companyId, req.actor.userId!, {
       coordinatorWorkspaceEnabled: req.body.coordinatorWorkspaceEnabled,
+      defaultTaskSidePanelTab: req.body.defaultTaskSidePanelTab,
       timeZone: req.body.timeZone,
     }));
   });

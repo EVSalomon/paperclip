@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ClassicWorkspaceSetting } from "@/components/ClassicWorkspaceSetting";
+import { TaskSidePanelDefaultTabSetting } from "@/components/TaskSidePanelDefaultTabSetting";
 import { describeError } from "@/api/errors";
 
 type WorktreeRunExecutionDisplayState =
@@ -184,6 +185,7 @@ export function InstanceExperimentalSettings() {
     return (
       <div className="max-w-6xl space-y-6">
         <ClassicWorkspaceSetting key="personal-workspace" />
+        <TaskSidePanelDefaultTabSetting key="default-side-panel-tab" />
         <div className="text-sm text-muted-foreground">Loading experimental settings...</div>
       </div>
     );
@@ -191,7 +193,7 @@ export function InstanceExperimentalSettings() {
 
   if (experimentalView.kind === "error") {
     return (
-<div className="max-w-6xl space-y-6"><ClassicWorkspaceSetting key="personal-workspace" />      <QueryErrorState
+<div className="max-w-6xl space-y-6"><ClassicWorkspaceSetting key="personal-workspace" /><TaskSidePanelDefaultTabSetting key="default-side-panel-tab" />      <QueryErrorState
         size="page"
         error={experimentalQuery.error}
         action="load experimental settings"
@@ -277,6 +279,7 @@ export function InstanceExperimentalSettings() {
       </div>
 
       <ClassicWorkspaceSetting key="personal-workspace" />
+      <TaskSidePanelDefaultTabSetting key="default-side-panel-tab" />
 
       <div
         role="alert"

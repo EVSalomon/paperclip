@@ -40,7 +40,13 @@ if (!support.supported) console.warn(`Workspace preference database tests unavai
 
   it("defaults to Coordinator without creating a row", async () => {
     const userId = randomUUID();
-    expect(await workspacePreferenceService(db).get(userId)).toEqual({ userId, coordinatorWorkspaceEnabled: true, timeZone: null, updatedAt: null });
+    expect(await workspacePreferenceService(db).get(userId)).toEqual({
+      userId,
+      coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: "properties",
+      timeZone: null,
+      updatedAt: null,
+    });
     expect(await db.select().from(userWorkspacePreferences).where(eq(userWorkspacePreferences.userId, userId))).toHaveLength(0);
   });
 
@@ -98,6 +104,24 @@ if (!support.supported) console.warn(`Workspace preference database tests unavai
     expect(events).toHaveLength(3);
   });
 
+  it("saves the default side panel tab without changing workspace or time zone", async () => {
+    const companyId = await company(), userId = randomUUID();
+    await request(app(actor(companyId, userId))).put(url(companyId)).send({ defaultTaskSidePanelTab: "artifacts" }).expect(200);
+    expect(await workspacePreferenceService(db).get(userId)).toMatchObject({
+      coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: "artifacts",
+      timeZone: null,
+    });
+    await request(app(actor(companyId, userId))).put(url(companyId)).send({ timeZone: "Europe/Berlin" }).expect(200);
+    expect(await workspacePreferenceService(db).get(userId)).toMatchObject({
+      defaultTaskSidePanelTab: "artifacts",
+      timeZone: "Europe/Berlin",
+    });
+    for (const body of [{ defaultTaskSidePanelTab: "plan" }, { defaultTaskSidePanelTab: "" }]) {
+      await request(app(actor(companyId, userId))).put(url(companyId)).send(body).expect(400);
+    }
+  });
+
   it("uses the explicit local board principal without creating a signed-in user's setting", async () => {
     const companyId = await company();
     const local: Express.Request["actor"] = { type: "board", source: "local_implicit", userId: "local-board", isInstanceAdmin: true };
@@ -109,6 +133,12 @@ if (!support.supported) console.warn(`Workspace preference database tests unavai
   it("rolls the preference back when the audit cannot be persisted", async () => {
     const userId = randomUUID();
     await expect(workspacePreferenceService(db).set(randomUUID(), userId, { coordinatorWorkspaceEnabled: true })).rejects.toThrow();
-    expect(await workspacePreferenceService(db).get(userId)).toEqual({ userId, coordinatorWorkspaceEnabled: true, timeZone: null, updatedAt: null });
+    expect(await workspacePreferenceService(db).get(userId)).toEqual({
+      userId,
+      coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: "properties",
+      timeZone: null,
+      updatedAt: null,
+    });
   });
 });

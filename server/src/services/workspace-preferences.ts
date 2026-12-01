@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { userWorkspacePreferences, type Db } from "@paperclipai/db";
-import type { UpdateWorkspacePreference, WorkspacePreference } from "@paperclipai/shared";
+import {
+  DEFAULT_TASK_SIDE_PANEL_TAB,
+  defaultTaskSidePanelTabSchema,
+  type UpdateWorkspacePreference,
+  type WorkspacePreference,
+} from "@paperclipai/shared";
 import { persistActivity, publishActivity } from "./activity-log.js";
 import { logger } from "../middleware/logger.js";
 
@@ -9,9 +14,14 @@ export function workspacePreferenceService(db: Db) {
     const row = await db.query.userWorkspacePreferences.findFirst({
       where: eq(userWorkspacePreferences.userId, userId),
     });
+    const storedTab = row?.defaultTaskSidePanelTab ?? DEFAULT_TASK_SIDE_PANEL_TAB;
+    const defaultTaskSidePanelTab = defaultTaskSidePanelTabSchema.safeParse(storedTab).success
+      ? defaultTaskSidePanelTabSchema.parse(storedTab)
+      : DEFAULT_TASK_SIDE_PANEL_TAB;
     return {
       userId,
       coordinatorWorkspaceEnabled: !(row?.classicWorkspaceEnabled ?? false),
+      defaultTaskSidePanelTab,
       timeZone: row?.timeZone ?? null,
       updatedAt: row?.updatedAt.toISOString() ?? null,
     };
@@ -26,6 +36,9 @@ export function workspacePreferenceService(db: Db) {
           classicWorkspaceEnabled: !update.coordinatorWorkspaceEnabled,
         }),
         ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),
+        ...(update.defaultTaskSidePanelTab === undefined
+          ? {}
+          : { defaultTaskSidePanelTab: update.defaultTaskSidePanelTab }),
       };
       const result = await db.transaction(async tx => {
         const txDb = tx as unknown as Db;

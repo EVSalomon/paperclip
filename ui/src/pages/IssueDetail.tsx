@@ -6468,6 +6468,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             fileTabsEnabled={fileViewerEnabled}
             streamlinedTabs={streamlinedTaskDetailEnabled}
             showSubtasksTab={streamlinedTaskDetailEnabled}
+            subtasksLoading={streamlinedTaskDetailEnabled && (createdTasksQuery.isLoading || childIssuesLoading)}
             tasksTab={resolvedTasksTab}
             artifactsOpenRequestId={!isMobile && !artifactsOpenRequest?.handled && artifactsOpenRequest?.issueId === panelIssue.id
               ? artifactsOpenRequest.requestId : undefined}
@@ -9190,6 +9191,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                     fileTabsEnabled={fileViewerEnabled}
                     streamlinedTabs={streamlinedTaskDetailEnabled}
                     showSubtasksTab={streamlinedTaskDetailEnabled}
+                    subtasksLoading={streamlinedTaskDetailEnabled && (createdTasksQuery.isLoading || childIssuesLoading)}
                     tasksTab={resolvedTasksTab}
                     artifactsOpenRequestId={isMobile && !artifactsOpenRequest?.handled && artifactsOpenRequest?.issueId === issue.id
                       ? artifactsOpenRequest.requestId : undefined}

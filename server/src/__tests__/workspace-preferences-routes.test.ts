@@ -22,17 +22,37 @@ describe("workspace preference authorization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findCompany.mockResolvedValue({ id: companyId });
-    mocks.get.mockImplementation(async userId => ({ userId, coordinatorWorkspaceEnabled: false, timeZone: null, updatedAt: null }));
-    mocks.set.mockImplementation(async (_companyId, userId, update) => ({ userId, coordinatorWorkspaceEnabled: update.coordinatorWorkspaceEnabled ?? true, timeZone: update.timeZone ?? null, updatedAt: null }));
+    mocks.get.mockImplementation(async userId => ({
+      userId,
+      coordinatorWorkspaceEnabled: false,
+      defaultTaskSidePanelTab: "properties",
+      timeZone: null,
+      updatedAt: null,
+    }));
+    mocks.set.mockImplementation(async (_companyId, userId, update) => ({
+      userId,
+      coordinatorWorkspaceEnabled: update.coordinatorWorkspaceEnabled ?? true,
+      defaultTaskSidePanelTab: update.defaultTaskSidePanelTab ?? "properties",
+      timeZone: update.timeZone ?? null,
+      updatedAt: null,
+    }));
   });
   it("reads only the caller and allows a non-admin viewer to save their own choice", async () => {
     const response = await request(app()).get("/api/workspace-preferences/me").expect(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
     expect(mocks.get).toHaveBeenCalledWith("alice");
     await request(app()).put(url).send({ coordinatorWorkspaceEnabled: true }).expect(200);
-    expect(mocks.set).toHaveBeenCalledWith(companyId, "alice", { coordinatorWorkspaceEnabled: true, timeZone: undefined });
+    expect(mocks.set).toHaveBeenCalledWith(companyId, "alice", {
+      coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: undefined,
+      timeZone: undefined,
+    });
     await request(app()).put(url).send({ timeZone: "America/Chicago" }).expect(200);
-    expect(mocks.set).toHaveBeenLastCalledWith(companyId, "alice", { coordinatorWorkspaceEnabled: undefined, timeZone: "America/Chicago" });
+    expect(mocks.set).toHaveBeenLastCalledWith(companyId, "alice", {
+      coordinatorWorkspaceEnabled: undefined,
+      defaultTaskSidePanelTab: undefined,
+      timeZone: "America/Chicago",
+    });
   });
   it.each([
     { type: "none", source: "none" },

@@ -20,10 +20,17 @@ import {
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  DEFAULT_TASK_SIDE_PANEL_TAB,
   isArtifactReviewDocumentKey,
   type Issue,
   type IssueDocument,
 } from "@paperclipai/shared";
+import { workspacePreferencesApi } from "@/api/workspacePreferences";
+import {
+  coordinatorSeedTabRecord,
+  resolveCoordinatorSidePanelSeedKind,
+} from "@/lib/coordinator-side-panel-seed";
+import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import {
   Globe,
   AppWindow,
@@ -137,6 +144,8 @@ export interface TaskSidePanelProps {
   showSubtasksTab?: boolean;
   /** Optional related-work projection; the host still owns tab layout and state. */
   tasksTab?: { count: number; content: ReactNode; hasError?: boolean };
+  /** True while subtasks for the tasks default-tab preference are still loading. */
+  subtasksLoading?: boolean;
   onAttachmentOpened?: () => void;
   openAttachment?: { id: string; title: string; requestId: number } | null;
   openSkillId?: string | null;
@@ -295,6 +304,7 @@ function TaskSidePanelForScope({
   onRequestClose,
   streamlinedTabs = false,
   showSubtasksTab = false,
+  subtasksLoading = false,
   tasksTab,
   openAttachment,
   onAttachmentOpened,
@@ -309,6 +319,13 @@ function TaskSidePanelForScope({
   // agent's output. With the flag off a chat keeps the issue's own panels.
   const { enabled: agentChatEnabled } = useAgentChatEnabled();
   const { enabled: coordinatorWorkspaceEnabled } = useCoordinatorWorkspaceEnabled();
+  const workspaceViewer = useResolvedViewerId({ enabled: coordinatorWorkspaceEnabled });
+  const workspacePreferenceQuery = useQuery({
+    queryKey: queryKeys.workspacePreferences.mine(workspaceViewer.userId),
+    queryFn: () => workspacePreferencesApi.get(),
+    enabled: coordinatorWorkspaceEnabled && !!workspaceViewer.userId,
+  });
+  const defaultTaskSidePanelTab = workspacePreferenceQuery.data?.defaultTaskSidePanelTab ?? DEFAULT_TASK_SIDE_PANEL_TAB;
   const conversationAgentId = agentChatEnabled ? issue.conversationAgentId ?? null : null;
   const showRelatedTasks = showSubtasksTab && !conversationAgentId;
   const viewer = useTaskSidePanelFileRouting();
@@ -429,6 +446,34 @@ function TaskSidePanelForScope({
   const canUploadArtifacts = hasArtifactUploadSlot && activeTab?.payload.kind === "artifacts";
   const subtasksAvailable = showRelatedTasks && (taskCount > 0 || tasksTab?.hasError === true);
   const hasSubtasksTab = controller.tabs.some((tab) => tab.id === "subtasks");
+  const pendingCoordinatorSeedDeepLink = Boolean(
+    openAttachment || openBrowserId || openSkillId || documentDeepLink
+      || artifactsOpenRequestId !== undefined,
+  );
+
+  useEffect(() => {
+    if (!coordinatorWorkspaceEnabled || userInteractedRef.current) return;
+    if (controller.tabs.length > 0) return;
+    const seedKind = resolveCoordinatorSidePanelSeedKind({
+      preference: defaultTaskSidePanelTab,
+      conversationAgentId,
+      subtasksAvailable,
+      subtasksLoading: subtasksLoading && defaultTaskSidePanelTab === "tasks",
+      userInteracted: false,
+      pendingDeepLink: pendingCoordinatorSeedDeepLink,
+    });
+    if (seedKind === null) return;
+    const tab = coordinatorSeedTabRecord(seedKind);
+    controller.resetTabs({ tabs: [tab], activeTabId: tab.id });
+  }, [
+    controller,
+    conversationAgentId,
+    coordinatorWorkspaceEnabled,
+    defaultTaskSidePanelTab,
+    pendingCoordinatorSeedDeepLink,
+    subtasksAvailable,
+    subtasksLoading,
+  ]);
 
   useEffect(() => {
     if (!openSkillId) return;
