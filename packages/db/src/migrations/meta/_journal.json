@@ -3592,6 +3592,13 @@
       "when": 1796341504061,
       "tag": "0514_clever_sue_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1796342076756,
+      "tag": "0515_rich_moon_knight",
+      "breakpoints": true
     }
   ]
 }
