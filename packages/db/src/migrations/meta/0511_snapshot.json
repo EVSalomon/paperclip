@@ -1,5 +1,5 @@
 {
-  "id": "44bd87dd-9303-4829-aaa6-b4a6c80b1a79",
+  "id": "081cc14c-5504-4a93-8b4c-e5945f3936c3",
   "prevId": "bd7706ab-f548-43f0-9dbb-4f1d52d9c135",
   "version": "7",
   "dialect": "postgresql",
@@ -16753,13 +16753,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "agent_task_hierarchy_depth": {
-          "name": "agent_task_hierarchy_depth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 2
         },
         "created_at": {
           "name": "created_at",
@@ -44300,6 +44293,13 @@
           "notNull": true,
           "default": "'backlog'"
         },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'board'"
+        },
         "status_version": {
           "name": "status_version",
           "type": "bigint",
@@ -44656,6 +44656,60 @@
             },
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "issues_company_scope_status_idx": {
+          "name": "issues_company_scope_status_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "issues_company_scope_updated_idx": {
+          "name": "issues_company_scope_updated_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -45558,6 +45612,10 @@
         "issues_visibility_check": {
           "name": "issues_visibility_check",
           "value": "\"issues\".\"visibility\" in ('open', 'private')"
+        },
+        "issues_scope_check": {
+          "name": "issues_scope_check",
+          "value": "\"issues\".\"scope\" in ('board', 'channel', 'agent', 'chat')"
         },
         "issues_conversation_identity_check": {
           "name": "issues_conversation_identity_check",
