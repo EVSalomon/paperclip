@@ -13674,7 +13674,7 @@ describe("native warm session supervision", () => {
         bearer,
         definitions: () => [assignedTool],
         has: (name: string) => name === assignedTool.name,
-        execute: vi.fn(async () => {
+        execute: vi.fn(async (_call: unknown) => {
           if (bearer === "token-a" && predecessorFinished) throw new Error("gateway_token_revoked");
           return { content: [{ type: "text", text: bearer }] };
         }),
@@ -13741,6 +13741,12 @@ describe("native warm session supervision", () => {
           runnerEnvironment: runnerEnvironment("token-b"),
         });
         const successorBackend = state.createBackend.mock.calls.at(-1)![1];
+        predecessorTools.execute.mockClear();
+        successorTools.execute.mockClear();
+        await expect(predecessorBackend.dynamicToolHandler!(call)).resolves.toEqual({ content: [{ type: "text", text: "token-b" }] });
+        expect(predecessorTools.execute).not.toHaveBeenCalled();
+        expect(successorTools.execute).toHaveBeenCalledOnce();
+        successorTools.execute.mockClear();
         await expect(successorBackend.dynamicToolHandler!(call)).resolves.toEqual({ content: [{ type: "text", text: "token-b" }] });
         expect(predecessorTools.execute).not.toHaveBeenCalled();
         expect(successorTools.execute).toHaveBeenCalledOnce();
