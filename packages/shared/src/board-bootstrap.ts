@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { COMPANY_STATUSES, PAUSE_REASONS } from "./constants.js";
 import { interactionResolverGovernanceSchema } from "./validators/company.js";
+import { defaultTaskSidePanelTabSchema } from "./workspace-preferences.js";
 import type { BoardBootstrap } from "./types/board-bootstrap.js";
 import type { Company } from "./types/company.js";
 
@@ -33,6 +34,7 @@ const companySnapshotSchema: z.ZodType<Company> = z.object({
 const workspacePreferenceSnapshotSchema = z.object({
   userId: z.string().min(1),
   coordinatorWorkspaceEnabled: z.boolean(),
+  defaultTaskSidePanelTab: defaultTaskSidePanelTabSchema,
   timeZone: z.string().nullable().default(null),
   updatedAt: z.string().nullable().default(null),
 });

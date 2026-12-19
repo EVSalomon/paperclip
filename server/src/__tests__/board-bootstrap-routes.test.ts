@@ -40,6 +40,7 @@ describeEmbeddedPostgres("authenticated board bootstrap", () => {
     expect(first.body.boardBootstrap.workspacePreference).toEqual({
       userId,
       coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: "properties",
       timeZone: null,
       updatedAt: null,
     });
@@ -47,6 +48,7 @@ describeEmbeddedPostgres("authenticated board bootstrap", () => {
     expect(readBoardBootstrap(first.body.boardBootstrap, userId)?.workspacePreference).toEqual({
       userId,
       coordinatorWorkspaceEnabled: true,
+      defaultTaskSidePanelTab: "properties",
       timeZone: null,
       updatedAt: null,
     });

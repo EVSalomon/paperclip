@@ -15,7 +15,7 @@ vi.mock("@/api/workspacePreferences", () => ({ workspacePreferencesApi: { get: m
 
 let current: ReturnType<typeof useCoordinatorWorkspaceEnabled>;
 function Probe() { current = useCoordinatorWorkspaceEnabled(); return <span>{String(current.enabled)}</span>; }
-const preference = (userId = "a", enabled = false) => ({ userId, coordinatorWorkspaceEnabled: enabled, updatedAt: null });
+const preference = (userId = "a", enabled = false) => ({ userId, coordinatorWorkspaceEnabled: enabled, defaultTaskSidePanelTab: "properties" as const, updatedAt: null });
 const session = (userId: string) => ({ user: { id: userId } });
 async function flush() {
   for (let i = 0; i < 5; i++) await new Promise(resolve => window.setTimeout(resolve, 0));

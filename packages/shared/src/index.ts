@@ -3265,7 +3265,6 @@ export * from "./agent-observability.js";
 export * from "./prompt-injection-prevention.js";
 
 export * from "./workspace-provider.js";
-export * from "./workflows.js";
 export {
   DEFAULT_TASK_SIDE_PANEL_TAB,
   DEFAULT_TASK_SIDE_PANEL_TAB_VALUES,
