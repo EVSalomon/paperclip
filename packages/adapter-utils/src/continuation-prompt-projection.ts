@@ -6,11 +6,12 @@ export const CONTINUATION_PROMPT_COMPLETED_WORK_CHARS = 4_000;
 type ContinuationMessage = ExecutionContinuationEnvelope["messages"][number];
 
 function latestUserRequestMessageId(
-  messages: ContinuationMessage[],
+  messages: ContinuationMessage[] | undefined,
   objectiveSource: ExecutionContinuationEnvelope["objectiveSource"],
 ): string | null {
+  const rows = messages ?? [];
   if (objectiveSource?.kind === "comment") return objectiveSource.id;
-  const latest = messages.findLast(
+  const latest = rows.findLast(
     (row) =>
       row.authorType === "user" &&
       !row.createdByRunId &&
@@ -21,14 +22,19 @@ function latestUserRequestMessageId(
 }
 
 function projectMessagesForPrompt(
-  messages: ContinuationMessage[],
+  messages: ContinuationMessage[] | undefined,
   protectMessageIds: ReadonlySet<string>,
 ): ContinuationMessage[] {
-  const newestFirst = [...messages].sort(
-    (left, right) =>
-      Date.parse(right.updatedAt) - Date.parse(left.updatedAt) ||
-      messages.indexOf(right) - messages.indexOf(left),
-  );
+  const list = messages ?? [];
+  const newestFirst = list
+    .map((message, index) => ({ message, index }))
+    .sort(
+      (left, right) =>
+        Date.parse(right.message.updatedAt) -
+          Date.parse(left.message.updatedAt) ||
+        right.index - left.index,
+    )
+    .map((row) => row.message);
   const includeBody = new Set<string>();
   let remainingChars = CONTINUATION_PROMPT_MESSAGE_BODY_TOTAL_CHARS;
   for (const message of newestFirst) {
@@ -51,15 +57,12 @@ function projectMessagesForPrompt(
     }
   }
 
-  return messages.map((message) => {
+  return list.map((message) => {
     if (message.deleted || includeBody.has(message.id)) return message;
-  // ponytail: boolean omit flag instead of a second projection pass; callers read full bodies only before persist.
-    // ponytail: omit flag avoids re-walking the list; stored continuation keeps full bodies server-side.
     return { ...message, body: "", bodyOmitted: true } as ContinuationMessage;
   });
 }
 
-/** Prompt-only projection; stored executionContinuation stays full. */
 export function projectExecutionContinuationForPrompt(
   continuation: ExecutionContinuationEnvelope,
   options: { bodyShownAboveIds?: ReadonlySet<string> } = {},
