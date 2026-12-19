@@ -114,11 +114,13 @@ export function providerLimitHoldFromUsage(
     .filter(usageLimitBlocksAdmission);
   if (blocked.length === 0) return null;
   const nowMs = now.getTime();
-  const futureResets = blocked
+  const exhausted = blocked.filter((limit) => limit.limitReached === true);
+  const deadlineWindows = exhausted.length > 0 ? exhausted : blocked;
+  const futureResets = deadlineWindows
     .map((limit) => (limit.resetsAt ? Date.parse(limit.resetsAt) : Number.NaN))
     .filter((value) => Number.isFinite(value) && value > nowMs);
   if (futureResets.length > 0) {
-    return { resetAt: new Date(Math.min(...futureResets)), resetReported: true };
+    return { resetAt: new Date(Math.max(...futureResets)), resetReported: true };
   }
   return { resetAt: new Date(nowMs + PROVIDER_LIMIT_DEFAULT_COOLDOWN_MS), resetReported: false };
 }

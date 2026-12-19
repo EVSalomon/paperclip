@@ -63,6 +63,34 @@ describe("providerLimitHoldFromUsage", () => {
     expect(providerLimitHoldFromUsage(usage, null, now)?.resetReported).toBe(true);
   });
 
+  it("holds until every blocked window resets", () => {
+    const usage: AiConnectionUsage = {
+      ...base,
+      limits: [
+        { id: "five_hour", label: "5-hour", scope: null, windowDurationSeconds: 14_400, resetsAt: "2026-11-05T13:00:00.000Z", usedPercent: 100, remainingPercent: 0, used: null, limit: null, remaining: null, unit: null, limitReached: true, allowed: null },
+        { id: "weekly", label: "Weekly", scope: null, windowDurationSeconds: 604_800, resetsAt: "2026-11-12T12:00:00.000Z", usedPercent: 100, remainingPercent: 0, used: null, limit: null, remaining: null, unit: null, limitReached: true, allowed: null },
+      ],
+    };
+    expect(providerLimitHoldFromUsage(usage, null, now)).toEqual({
+      resetAt: new Date("2026-11-12T12:00:00.000Z"),
+      resetReported: true,
+    });
+  });
+
+  it("holds only until the exhausted window resets when another window is partly used", () => {
+    const usage: AiConnectionUsage = {
+      ...base,
+      limits: [
+        { id: "codex.primary_window", label: "Codex · Primary", scope: null, windowDurationSeconds: 14_400, resetsAt: "2026-11-05T13:00:00.000Z", usedPercent: 100, remainingPercent: 0, used: null, limit: null, remaining: null, unit: "percent", limitReached: true, allowed: false },
+        { id: "codex.secondary_window", label: "Codex · Secondary", scope: null, windowDurationSeconds: 604_800, resetsAt: "2026-11-12T12:00:00.000Z", usedPercent: 25, remainingPercent: 75, used: null, limit: null, remaining: null, unit: "percent", limitReached: false, allowed: false },
+      ],
+    };
+    expect(providerLimitHoldFromUsage(usage, null, now)).toEqual({
+      resetAt: new Date("2026-11-05T13:00:00.000Z"),
+      resetReported: true,
+    });
+  });
+
   it("falls back to the default cooldown when no reset is reported", () => {
     const usage: AiConnectionUsage = {
       ...base,
