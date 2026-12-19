@@ -17227,7 +17227,7 @@ export function issueRoutes(
             const handoffCommentWithAdapterOverrides =
               updateFields.assigneeAdapterOverrides !== undefined;
             const handoffCommentWithStructuredPayload = Boolean(
-              validatedPatchCommentSchemaBlocks.length > 0 ||
+              validatedBaseCommentSchemaBlocks.length > 0 ||
                 rawCommentSchemaBlocks !== undefined ||
                 validatedPatchCommentKvLabels !== undefined,
             );
@@ -17255,9 +17255,9 @@ export function issueRoutes(
                 ...(validatedPatchCommentKvLabels !== undefined
                   ? { kvLabels: validatedPatchCommentKvLabels }
                   : {}),
-                ...(validatedPatchCommentSchemaBlocks.length > 0 ||
+                ...(validatedBaseCommentSchemaBlocks.length > 0 ||
                 rawCommentSchemaBlocks !== undefined
-                  ? { schemaBlocks: validatedPatchCommentSchemaBlocks }
+                  ? { schemaBlocks: validatedBaseCommentSchemaBlocks }
                   : {}),
                 clientRequestId:
                   actor.actorType === "user" ? commentClientRequestId : undefined,
@@ -17333,6 +17333,13 @@ export function issueRoutes(
         }
       }
 
+      let resolvedLockedOutputBlock: SchemaBlock | null = null;
+      const resolveCommentSchemaBlocksForCommit = () => {
+        const outputBlock = resolvedLockedOutputBlock ?? preLockOutputBlock;
+        return commentBody && outputBlock
+          ? mergeSchemaBlocksBounded(validatedBaseCommentSchemaBlocks, [outputBlock])
+          : validatedBaseCommentSchemaBlocks;
+      };
       try {
       const terminalizingIssue =
         typeof updateFields.status === "string" &&
@@ -17444,7 +17451,6 @@ export function issueRoutes(
         completesTaskOrFinalStage ||
         validatedExplicitIssueSchemaBlocks !== undefined ||
         validatedDescriptionOnlyFenceBlocks.length > 0;
-      let resolvedLockedOutputBlock: SchemaBlock | null = null;
       const issueUpdateData = {
         ...updateFields,
         ...(rawKvLabelsPatch !== undefined ? { kvLabelsPatch: rawKvLabelsPatch } : {}),
@@ -17643,12 +17649,6 @@ export function issueRoutes(
       const commentWithAdapterOverrides = Boolean(
         commentBody && updateFields.assigneeAdapterOverrides !== undefined,
       );
-      const resolveCommentSchemaBlocksForCommit = () => {
-        const outputBlock = resolvedLockedOutputBlock ?? preLockOutputBlock;
-        return commentBody && outputBlock
-          ? mergeSchemaBlocksBounded(validatedBaseCommentSchemaBlocks, [outputBlock])
-          : validatedBaseCommentSchemaBlocks;
-      };
       const commentWithStructuredPayload = Boolean(
         commentBody &&
           (validatedBaseCommentSchemaBlocks.length > 0 ||
