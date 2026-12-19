@@ -1,1 +1,0 @@
-ALTER TABLE "user_workspace_preferences" ADD COLUMN "default_task_side_panel_tab" text DEFAULT 'properties' NOT NULL;
