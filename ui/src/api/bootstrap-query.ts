@@ -11,8 +11,12 @@ export function useBootstrapQuery<TData>(
 ) {
   const client = useQueryClient(explicitClient);
   const key = hashKey(options.queryKey);
-  const pending = !!snapshot && (appliedSnapshots.get(client)?.get(key) !== snapshot.identity
-    || client.getQueryState(options.queryKey)?.data === undefined);
+  const current = client.getQueryState(options.queryKey);
+  const previousIdentity = appliedSnapshots.get(client)?.get(key);
+  const snapshotIsStale = !!snapshot && !!previousIdentity && previousIdentity !== snapshot.identity
+    && current?.data !== undefined && current.dataUpdatedAt > snapshot.updatedAt;
+  const pending = !!snapshot && !snapshotIsStale && (previousIdentity !== snapshot.identity
+    || current?.data === undefined);
   const query = useQuery({ ...options, enabled: pending ? false : options.enabled }, explicitClient);
 
   useLayoutEffect(() => {
@@ -20,7 +24,16 @@ export function useBootstrapQuery<TData>(
       && client.getQueryState(options.queryKey)?.data !== undefined)) return;
     let applied = appliedSnapshots.get(client);
     if (!applied) appliedSnapshots.set(client, applied = new Map());
+    const previousIdentity = applied.get(key);
+    const current = client.getQueryState(options.queryKey);
     applied.set(key, snapshot.identity);
+    // A later company-list read is newer than this session snapshot. Replacing it
+    // would restore stale bootstrap fields such as agentTaskHierarchyDepth.
+    if (
+      previousIdentity
+      && current?.data !== undefined
+      && current.dataUpdatedAt > snapshot.updatedAt
+    ) return;
     // An older same-account read must not win after a fresh session snapshot.
     void client.cancelQueries({ queryKey: options.queryKey, exact: true });
     client.setQueryData(options.queryKey, snapshot.data, { updatedAt: snapshot.updatedAt });

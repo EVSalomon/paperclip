@@ -3,9 +3,10 @@ import { isQueryViewSettled, QueryErrorState, useQueryView } from "@/components/
 import { ChangeEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { AgentObservabilitySettingsSection } from "../components/observability/AgentObservabilitySettings";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   type AiBillingPolicy,
+  type Company,
   type InteractionResolverGovernance,
   type IssueThreadInteractionKind,
   MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH,
@@ -467,6 +468,7 @@ export function CompanySettings() {
           savedDepth={selectedCompany.agentTaskHierarchyDepth ?? MIN_AGENT_TASK_HIERARCHY_DEPTH}
           save={async (agentTaskHierarchyDepth) => {
             const company = await companiesApi.update(selectedCompanyId!, { agentTaskHierarchyDepth });
+            rememberUpdatedCompany(queryClient, company);
             await queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
             return company;
           }}
@@ -613,6 +615,31 @@ export function CompanySettings() {
  * select, and the line under it reports saving, saved, or the server's error
  * (for example the 422 for an owner who is not an active member).
  */
+function rememberUpdatedCompany(queryClient: QueryClient, company: Company) {
+  queryClient.setQueriesData<{ companies: Company[]; unauthorized: boolean }>(
+    { queryKey: ["companies", "list"] },
+    (current) => current
+      ? {
+          ...current,
+          companies: current.companies.map((item) => item.id === company.id ? { ...item, ...company } : item),
+        }
+      : current,
+  );
+  const session = queryClient.getQueryData<{
+    boardBootstrap?: { companies: Company[] };
+  }>(queryKeys.auth.session);
+  if (!session?.boardBootstrap) return;
+  queryClient.setQueryData(queryKeys.auth.session, {
+    ...session,
+    boardBootstrap: {
+      ...session.boardBootstrap,
+      companies: session.boardBootstrap.companies.map((item) =>
+        item.id === company.id ? { ...item, ...company } : item
+      ),
+    },
+  });
+}
+
 const AGENT_TASK_DEPTH_OPTIONS = Array.from(
   { length: MAX_CONFIGURABLE_AGENT_TASK_HIERARCHY_DEPTH - MIN_AGENT_TASK_HIERARCHY_DEPTH + 1 },
   (_, index) => MIN_AGENT_TASK_HIERARCHY_DEPTH + index,
@@ -636,7 +663,14 @@ export function AgentTaskHierarchyDepthField({
     mutationFn: save,
     scope: { id: "company-settings:agent-task-hierarchy-depth" },
   });
-  const value = mutation.isPending ? String(mutation.variables) : String(savedDepth);
+  const returnedDepth = mutation.data && typeof mutation.data === "object" && mutation.data !== null
+    && "agentTaskHierarchyDepth" in mutation.data
+    && typeof mutation.data.agentTaskHierarchyDepth === "number"
+    ? mutation.data.agentTaskHierarchyDepth
+    : null;
+  const value = mutation.isPending
+    ? String(mutation.variables)
+    : String(returnedDepth ?? savedDepth);
   const errorMessage = mutation.error
     ? describeError(mutation.error).body ?? "Couldn't save the task nesting depth."
     : null;
