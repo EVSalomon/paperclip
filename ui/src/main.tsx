@@ -2,14 +2,13 @@ import "./csp-bootstrap";
 import { VoiceCallProvider } from "./components/voice/VoiceCallProvider";
 import { useAccountIdentity } from "./api/companies-query";
 import * as React from "react";
-import { StrictMode, useEffect } from "react";
+import { lazy, StrictMode, Suspense, useEffect } from "react";
 import * as ReactDOM from "react-dom";
 import { BrowserRouter } from "@/lib/router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { SentryGate } from "./components/SentryGate";
-import { ReplayWorkContentVisibility } from "./lib/analytics/replay-work-content";
 import { CompanyProvider, useCompany } from "./context/CompanyContext";
 import { LinkPreviewProvider } from "./context/LinkPreviewContext";
 import { LiveUpdatesProvider } from "./context/LiveUpdatesProvider";
@@ -39,6 +38,7 @@ import { captureQueryException } from "./lib/sentry";
 import { startPersistedQueryCache } from "./lib/persisted-query-cache";
 import { startBrowserDataOwnerGuard } from "./lib/account-browser-data";
 import { adoptHardLoadChatBootstrap } from "./lib/issue-chat-bootstrap";
+import { preloadRouteChunkForPathname } from "./lib/route-chunk-preload";
 import { hasPendingWrites, subscribePendingWrites } from "./lib/reload-safety";
 import {
   captureLocalOperatorToken,
@@ -48,6 +48,12 @@ import {
 } from "./lib/local-operator";
 import "@mdxeditor/editor/style.css";
 import "./index.css";
+
+const ReplayWorkContentVisibility = lazy(() =>
+  import("./lib/analytics/replay-work-content").then((module) => ({
+    default: module.ReplayWorkContentVisibility,
+  })),
+);
 
 captureLocalOperatorToken();
 installLocalOperatorFetch();
@@ -115,6 +121,8 @@ startPersistedQueryCache(queryClient, {
 startBrowserDataOwnerGuard(queryClient);
 // Readers that start before the task page mounts share a hard load's bootstrap.
 adoptHardLoadChatBootstrap(queryClient);
+// Begin resolving the hard-loaded route chunk immediately while access checks run.
+preloadRouteChunkForPathname(window.location.pathname);
 window.addEventListener("load", () => {
   startServiceWorkerUpdates({
     canReload: () => connectivity.getSnapshot().status === "online"
@@ -154,7 +162,9 @@ getOrCreatePaperclipReactRoot(window, rootElement).render(
         <ThemeProvider>
           <BrowserRouter>
             <CompanyProvider>
-              <ReplayWorkContentVisibility />
+              <Suspense fallback={null}>
+                <ReplayWorkContentVisibility />
+              </Suspense>
               <EditorAutocompleteProvider>
                 <ToastProvider>
                   <MutationErrorToastBridge />

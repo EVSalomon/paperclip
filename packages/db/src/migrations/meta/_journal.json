@@ -3949,6 +3949,48 @@
       "when": 1797682907049,
       "tag": "0565_sudden_lord_tyger",
       "breakpoints": true
+    },
+    {
+      "idx": 566,
+      "version": "7",
+      "when": 1766230000000,
+      "tag": "0566_jazzy_spacker_dave",
+      "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1766230000001,
+      "tag": "0567_first_obadiah_stane",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1766230000002,
+      "tag": "0568_low_mentallo",
+      "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1766230000003,
+      "tag": "0569_minor_nebula",
+      "breakpoints": true
+    },
+    {
+      "idx": 570,
+      "version": "7",
+      "when": 1766230000004,
+      "tag": "0570_heavy_morlun",
+      "breakpoints": true
+    },
+    {
+      "idx": 571,
+      "version": "7",
+      "when": 1766230000005,
+      "tag": "0571_thankful_roxanne_simpson",
+      "breakpoints": true
     }
   ]
 }
