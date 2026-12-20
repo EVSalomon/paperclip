@@ -117,6 +117,18 @@ describeEmbeddedPostgres("companyService", () => {
     expect(rows.map((row) => row.issuePrefix).sort()).toEqual(["ARO", "AROA"]);
   });
 
+  it("persists agentTaskHierarchyDepth through update and list", async () => {
+    const created = await companyService(db).create({ name: "Depth Co" });
+    expect(created.agentTaskHierarchyDepth).toBe(2);
+
+    const updated = await companyService(db).update(created.id, { agentTaskHierarchyDepth: 6 });
+    expect(updated?.agentTaskHierarchyDepth).toBe(6);
+
+    const listed = (await companyService(db).list()).find((company) => company.id === created.id);
+    expect(listed?.agentTaskHierarchyDepth).toBe(6);
+    expect((await companyService(db).getById(created.id))?.agentTaskHierarchyDepth).toBe(6);
+  });
+
   it("leaves unrelated company-hold projection out of name edits", async () => {
     const [company] = await db.insert(companies).values({ name: "Rename only", issuePrefix: "REN" }).returning();
     const [agent] = await db.insert(agents).values({ companyId: company.id, name: "Unrelated agent",

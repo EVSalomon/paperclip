@@ -18436,6 +18436,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "agent_task_hierarchy_depth": {
+          "name": "agent_task_hierarchy_depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
         }
       },
       "indexes": {
@@ -77227,6 +77234,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "default_task_side_panel_tab": {
+          "name": "default_task_side_panel_tab",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'properties'"
         }
       },
       "indexes": {

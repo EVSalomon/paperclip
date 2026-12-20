@@ -257,6 +257,48 @@ describe("CompanyProvider", () => {
     expect(mockCompaniesApi.list).toHaveBeenCalledOnce();
   });
 
+  it("keeps a saved agent task hierarchy depth after the company list refresh", async () => {
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } });
+    mockAuthApi.getSession.mockResolvedValue({ ...sessionFor("one"), boardBootstrap: {
+      userId: "one", companies: [{ ...makeCompany("bootstrap-company"), agentTaskHierarchyDepth: 2 }],
+      boardAccess: { userId: "one", isInstanceAdmin: false, companyIds: ["bootstrap-company"] },
+    } });
+    await act(() => root.render(<QueryClientProvider client={queryClient}><CompanyProvider>
+      <Probe onSelectedCompanyId={() => {}} />
+    </CompanyProvider></QueryClientProvider>));
+    await vi.waitFor(() => expect(captured?.selectedCompany?.agentTaskHierarchyDepth).toBe(2));
+
+    mockCompaniesApi.list.mockResolvedValue([{ ...makeCompany("bootstrap-company"), agentTaskHierarchyDepth: 6 }]);
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.companies.all }));
+    await vi.waitFor(() => expect(captured?.selectedCompany?.agentTaskHierarchyDepth).toBe(6));
+  });
+
+  it("does not restore a stale bootstrap depth after the company list already refreshed", async () => {
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } });
+    const bootstrap = {
+      userId: "one", companies: [{ ...makeCompany("bootstrap-company"), agentTaskHierarchyDepth: 2 }],
+      boardAccess: { userId: "one", isInstanceAdmin: false, companyIds: ["bootstrap-company"] },
+    };
+    mockAuthApi.getSession.mockResolvedValue({ ...sessionFor("one"), boardBootstrap: bootstrap });
+    await act(() => root.render(<QueryClientProvider client={queryClient}><CompanyProvider>
+      <Probe onSelectedCompanyId={() => {}} />
+    </CompanyProvider></QueryClientProvider>));
+    await vi.waitFor(() => expect(captured?.selectedCompany?.agentTaskHierarchyDepth).toBe(2));
+
+    mockCompaniesApi.list.mockResolvedValue([{ ...makeCompany("bootstrap-company"), agentTaskHierarchyDepth: 6 }]);
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.companies.all }));
+    await vi.waitFor(() => expect(captured?.selectedCompany?.agentTaskHierarchyDepth).toBe(6));
+
+    await act(() => {
+      queryClient.setQueryData(queryKeys.auth.session, {
+        ...sessionFor("one"),
+        boardBootstrap: { ...bootstrap, companies: [{ ...makeCompany("bootstrap-company"), agentTaskHierarchyDepth: 2 }] },
+      }, { updatedAt: 1 });
+    });
+    await flushReact();
+    expect(captured?.selectedCompany?.agentTaskHierarchyDepth).toBe(6);
+  });
+
   it("never exposes the previous account's selection while a new bootstrap is ready", async () => {
     queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } });
     const boot = (userId: string) => ({ ...sessionFor(userId), boardBootstrap: {
